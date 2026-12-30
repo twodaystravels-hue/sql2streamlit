@@ -1,108 +1,160 @@
 ---
-name: sql-to-saga-streamlit
-description: "Turns any SQL that reads data into a working Streamlit app that looks and works like the Saga travel website - search panel with holiday-type tabs, '90 found' result cards, sunset banner, navy and aqua, Excel downloads. Builds search and results pages, reports, media planners, monthly forecasts, marketing mix model apps and budget optimisers from tested templates, with a knowledge bank on the site's patterns, SQL, wording, charts and release. Use whenever the user shares SQL (Snowflake by default) and wants an app, dashboard, finder, planner, optimiser, simulator or something stakeholders can click through, asks for 'the Saga look', 'like our website', 'the optimiser look' or 'the same format', or says things like 'put a front end on this query'. Also use to restyle an existing Streamlit app to match, or to fix an error in one."
+name: sql-documentation
+description: "Turn SQL into clear documentation, data dictionaries, lineage, runbooks and handover notes. Use when SQL is pasted or attached with 'document this', 'explain this query', 'write the Confluence page' or 'hand this over'. Do not use to build new SQL unless asked, or to certify results."
 ---
 
-# SQL to Saga Streamlit app
+# SQL documentation
 
-Input: a SQL file. Output: a folder that runs with `streamlit run streamlit_app.py` and looks and works like the Saga travel website and the Travel Media Optimiser.
+Write what the next analyst needs to use, trust and change the code without asking its author.
 
-The screens are built and tested, so an app is made by changing its SQL, settings and sample data. Spend the effort on whether the numbers are right and what the page says. Leave `streamlit_app.py` alone unless the user asks for something the settings can't do: hand edits there are where apps break, and they stop the next app from matching.
+## Rules
 
-`scripts/app_files.py` and `scripts/sql_reader.py` are packed data. The other scripts use them. Never open them.
+- Read the full query before writing.
+- Explain why rules exist, not just what the syntax does.
+- Separate facts visible in code from what the user said and what you infer.
+- Never invent a table meaning, owner, schedule, row count, business rule or consumer. Write "To confirm" and name who could answer.
+- Do not change the SQL unless asked. Report faults separately.
+- Do not say a query is correct because it can be explained.
+- Remove passwords, tokens and customer values from examples. Tell the user if a secret appears in the code.
 
-## 1. Choose the template
+## Step 1: Choose the output
 
-| The user wants to | They have | Template |
-|---|---|---|
-| Look things up one at a time: campaigns, tours, sailings, hotels, web pages. The closest to the public website | A query with 10 or more named things | `results` |
-| See what happened, compare, share figures | Any query | `report` |
-| Decide how to split spend between channels | Spend and a result, by month and channel | `planner` |
-| Forecast a year month by month, with phones or conversion rates in the way | A spend plan and last year's funnel | `forecast` |
-| Find out what each channel really adds | Two years or more of weekly results, spend, price and promotions | `mmm` |
-| Use response curves that already exist, such as an Excel optimiser | Curves by channel | `optimiser` |
-
-`results`, `report` and `planner` are built straight from the query. "Like our website" means `results` if the query names enough individual things. With fewer than 10, build `report`, which shares the colours, banner and panel, and say why. For the last three read `references/models.md`, because they need more than one query and some modelling choices.
-
-If the user asks for a planner or "the optimiser" but the SQL only has results, say that spend by month and channel is missing and ask for it. Don't invent spend to fill the screens: the plan would be fiction. Build the report meanwhile if it helps.
-
-## 2. Build it
-
-```bash
-python scripts/make_app.py query.sql my-app
-```
-
-This reads the query, chooses `report` or `planner` unless told otherwise, and writes the SQL, settings and sample data. The user's query isn't rewritten: it goes inside a wrapper that picks the columns the app needs and groups by month. Temp tables and `SET` variables are folded in. Options: `--kind results|report|planner`, `--item campaign_name` for the column with one card per value, `--result bookings` to choose what a plan is built on, `--columns a,b,c` for `SELECT *`.
-
-It guesses from names and expressions, so read what it prints and check it against the SQL:
-
-- **Date, Filters, Adds up, Rates.** Is each column in the right list? A number with an unusual name can land in Filters. Fix `queries/*.sql` and `settings.py` together, since names must match.
-- **FIX FIRST: POSSIBLE DOUBLE COUNTING.** Take it as true until you have shown it isn't. A join that repeats rows inflates every total, and an app makes a wrong number look official. Group each table before joining, and tell the user how far out the original was if you can.
-- **LEFT OUT.** Averages, distinct people, running totals and IDs don't survive filtering. If one matters, change the inner query to return its two parts, add it to `MEASURES` with `add` and `over`, and tell the user what you changed. Personal data stays out unless they say the app needs it.
-- **NOTE** and **TO DO.** Settle each one, or tell the user it's open.
-
-If it prints "Not built", the reason follows. For SQL it can't read, use `new_app.py report my-app` and write the query by hand. Statements that change data are never run or wrapped.
-
-Ask the user only when the answer changes the build and the SQL doesn't show it, such as whether revenue or bookings should drive a plan. Otherwise choose, and say what you chose.
-
-## 3. Finish the words
-
-Read the page for the template first: `references/KB-36-Search-and-Results-Page.md`, `references/report.md` or `references/planner.md`.
-
-- **`settings.py`**: clear every "TO DO" and "Say here". How results are credited to channels, and what counts as a booking, decide what the figures mean. If the SQL doesn't show it, ask, or write that it isn't confirmed.
-- **`QUESTION`** is the page heading. Replace the automatic one with a question a person would ask, such as "Which campaigns get people to book?".
-- **`demo_data.py`** holds invented figures. Make them plausible for this subject. Never put real figures in it, because it travels with the app.
-- Never build SQL with f-strings, because a value could then run as SQL. Use `:name` binds, with values in `PARAMS`.
-
-## 4. Check it
-
-```bash
-python scripts/check_app.py my-app
-```
-
-Nothing can be installed here and Streamlit isn't available, so this checks the files, the settings, the SQL column names and the sums, and lists anything still to fill in. **It doesn't run the page.** Say so in the handover, and ask the user to run `python test_app.py` and look at every tab on a laptop, or in Snowflake. If they send screenshots, look for headings that don't match the chart, cut-off labels and leftover wording. Work out one headline figure separately from the sample data and compare.
-
-The tests check the sums hold together. They can't tell whether the SQL counts the right thing, so give the user one or two totals to compare with a report they already trust.
-
-## 5. Deliver
-
-Send the app folder as a zip, without `__pycache__` or `secrets.toml`. Include the `.streamlit` folder. In the message, say:
-
-- How to run it on sample data and live. Both are in the app's `README.md`.
-- What you changed in the SQL, and anything that can't be totalled.
-- For anything that plans or forecasts: which channels have assumed curves, and that it shows credit, not proof of cause.
-- That the page hasn't been run and the SQL hasn't been run on Snowflake.
-
-For connecting or hosting, read `references/snowflake.md`. Real figures don't belong on public GitHub or Streamlit Community Cloud.
-
-## Knowledge bank
-
-Read the one the job needs, not all of them.
-
-| When | Read in `references/` |
+| Need | Output |
 |---|---|
-| Matching the website, or adding a new part to a page | `KB-35-Saga-Website-Patterns.md`, `design.md` |
-| Building or changing a results page | `KB-36-Search-and-Results-Page.md` |
-| Writing or fixing the SQL | `KB-37-SQL-Patterns-for-Travel-Apps.md` |
-| What a figure means, or whether it is agreed | `KB-01-Metric-Definitions.md` |
-| Which tables and naming rules | `KB-02-Data-Sources-and-SQL-Conventions.md` |
-| Figures look odd | `KB-03-Known-Data-Issues.md`, `KB-04-Checking-Standards.md` |
-| Campaigns, and how bookings are credited | `KB-22-Campaign-Metrics-and-Crediting.md` |
-| Past decisions | `KB-10-Decisions-Lessons-and-Examples.md` |
-| Headings, labels and claims | `KB-38-Words-on-the-Page.md` |
-| Adding or changing a chart | `KB-39-Choosing-Charts.md` |
-| Before sharing | `KB-40-Checks-and-Release.md`, `snowflake.md` |
-| An error or a wrong figure | `KB-41-Errors-and-Fixes.md` |
-| An example of the whole job | `KB-42-Worked-Examples.md` |
+| Understand it quickly | Plain-English summary |
+| Maintain it | Full technical page |
+| Use the result | Data product guide and dictionary |
+| Pass it to a colleague | Handover note and runbook |
+| Explain a metric | Metric card |
+| Add notes to code | Commented SQL, without changing logic |
 
-Entries marked Confirm aren't settled. Say so, and never present one as fact. If knowledge and the user disagree, go with the user and say what differs.
+Default to a full technical page. Use the matching template in KB-26. Keep a 20-line query's document short.
 
-## House rules
+## Step 2: Trace the code
 
-- The financial year runs February to January. "Last year" in a planner is the latest 12 finished months.
-- Compare the same months a year earlier. Unfinished months are left out, because half a month looks like a collapse.
-- FTB, STB and RPT are first-time, second-time and repeat bookers. Spell them out using `NAMES`.
-- £ and UK formats, plain British English, no filler.
-- The app should feel like the site to a colleague, not pass for it. No offers, prices to book, sign-up or log-in forms, and no photos, awards or wave artwork copied from the site.
-- Don't draw or imitate the Saga logo. If the user saves the official file as `logo.svg` or `logo.png` in the app folder, the header uses it.
-- To restyle an existing Streamlit app, start an app with `new_app.py report`, copy its `look.py`, `style.css`, `figtree.woff2` and `.streamlit` folder across, rebuild its page with the blocks in `references/design.md`, and leave its calculations as they are.
+If code can run and the SQL is in a file, start with:
+
+`python scripts/sql_outline.py query.sql`
+
+It lists CTEs, source tables, joins, filters, fixed dates and risk patterns. It uses text rules, not a full SQL parser, so check every item. Dynamic SQL and unusual syntax may be missed.
+
+Then work in this order:
+
+1. Read the final SELECT. What is one output row?
+2. List real source tables. Exclude CTE names.
+3. Trace each CTE from input to output.
+4. Record grain, key, filter, calculation and row-changing join.
+5. Trace each important output field back to source.
+6. Find dates, statuses, limits and values written into the code.
+7. Find side effects: CREATE, INSERT, MERGE, UPDATE, DELETE or TRUNCATE.
+8. Identify inputs, outputs and run order.
+9. Note anything the code cannot tell you.
+
+## Step 3: Mark the evidence
+
+| Mark | Meaning |
+|---|---|
+| Code | Directly visible in the SQL |
+| Supplied | Given by the user or an approved document |
+| Inferred | Likely from names or logic |
+| To confirm | Cannot be known from the material |
+
+Use marks in tables or beside uncertain points. Do not put one on every sentence.
+
+## Step 4: Check risks
+
+Use KB-03 and KB-04. Look for:
+
+- Joins that repeat or drop rows
+- Right-table filters after LEFT JOIN
+- Revenue summed at passenger level
+- NULL behaviour in keys and exclusions
+- Text dates, missing end dates and time-of-day faults
+- Booking and departure dates mixed
+- Unclear cancellation or test-booking rules
+- Unstable ROW_NUMBER order
+- SELECT *
+- Averages of averages
+- Fixed values without a reason
+- Reruns that would duplicate data
+
+Report confirmed logic faults at the top. Put possible faults under Checks to run. If the user only asked for documentation, do not silently correct them.
+
+## Step 5: Write the page
+
+Start with the question the query answers and one output row. Then follow KB-26.
+
+For each CTE explain:
+
+1. What it holds
+2. Why it is needed
+3. How its grain changes
+4. Which rule would surprise a new user
+
+Combine trivial steps. Do not write a paragraph for a rename.
+
+For each important output field give its plain meaning, source or formula, unit, blank behaviour and a warning if needed.
+
+Use a short diagram of names and arrows for lineage when there are several steps. Do not draw one for a simple query.
+
+## Step 6: Adjust for the reader
+
+| Reader | Include | Leave out |
+|---|---|---|
+| Analyst or engineer | Grain, joins, rules, tests and run steps | Basic SQL lessons |
+| Graduate | The above, plus why it matters and a small example | Unexplained shorthand |
+| Marketing user | Meaning, safe use, limits and contacts | Join detail |
+| Data governance | Owner, purpose, sensitivity, lineage and retention | Performance comments |
+| Copilot knowledge bank | Clear headings, exact terms and one topic per section | Images as the only source |
+
+For mixed readers, put business meaning first and technical notes second.
+
+## Step 7: Add checks and a runbook
+
+Provide checks for output key uniqueness, totals before and after joins, date range, required blanks and one agreed source total. State expected results. Mark all checks Not run unless results were supplied.
+
+For scheduled code, add prerequisites, settings, run order, rerun safety, failure signs, recovery and contacts. Leave unknown schedule and contacts as To confirm.
+
+## Output order
+
+1. Document title and status
+2. What it answers and who uses it
+3. Confirmed faults, if any
+4. One output row and scope
+5. Sources and lineage
+6. Business rules
+7. Step-by-step logic
+8. Output dictionary
+9. Checks
+10. Run and recovery steps, if needed
+11. Limits and questions
+12. Change log
+
+A document is Draft until To confirm items that affect use are settled and an owner approves it.
+
+## Special requests
+
+| Request | Response |
+|---|---|
+| "Just add comments" | Return the same code with useful comments. Compare code text without comments to confirm nothing changed |
+| "Improve it too" | Give documentation of current behaviour first. Then show a separate proposed version and list changes |
+| Several files | Work out run order and shared tables before documenting each file |
+| Stored procedure | Document parameters, side effects, transactions, errors and return value |
+| dbt model | Separate model logic from Jinja. Include refs, sources, tests and materialisation shown |
+| Query is incomplete | Document the visible part and state what is missing |
+| Two versions | Explain logic changes and possible effect. Do not claim row or value changes without results |
+| Asked for expected row count | Leave blank until measured |
+
+## Style
+
+Plain British English. Short paragraphs. Specific words. No "this code leverages" or "it is worth noting". Use the same business name each time. A reader should be able to find the grain, the business rules and the limits within a minute.
+
+## Final check
+
+- One output row is stated.
+- Every real source table appears.
+- Each unusual filter and join is explained.
+- Field names match the code.
+- Inferences and gaps are visible.
+- Checks have expected results and show whether they ran.
+- The SQL has not changed unless requested.
